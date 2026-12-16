@@ -106,7 +106,8 @@ header{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;justify-cont
 .tclock{font:800 clamp(30px,6vw,42px)/1 "Baloo 2",sans-serif;font-variant-numeric:tabular-nums;min-width:4.2ch}
 .tinfo{display:grid;gap:2px;flex:1 1 220px}.tinfo b{font:800 19px/1.2 "Baloo 2",sans-serif}.tinfo span{font-size:15px;opacity:.9}
 .tbtns{display:flex;gap:8px;flex-wrap:wrap}.timer .btn{min-height:44px}.timer .btn:not(.go){color:var(--bg);border-color:var(--bg)}.timer .btn.go{background:var(--bg);color:var(--line);border-color:var(--bg)}.timer.fin{background:var(--teal)}
-#tend[hidden],#tstart[hidden]{display:none}
+#tend[hidden],#tstart[hidden],#tnew[hidden]{display:none}
+.tbtns{display:flex;gap:8px;flex-wrap:wrap}
 .modes{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:14px}
 .modes .btn[aria-pressed=true]{background:var(--line);color:var(--bg)}#mtip{font-weight:600}
 #cbar{position:sticky;top:0;z-index:5;background:var(--line);color:var(--bg)}#cbar[hidden]{display:none}
@@ -171,7 +172,7 @@ ol{padding-left:22px;margin:14px 0 0}li{margin:7px 0}.asm li,.notes li{margin:0}
 <main>
 <div class="wrap">
 <header><div><h1>Build an agent</h1><p>Read the goal, fit the parts, assemble your agent, then test it.</p></div><nav id="dots" aria-label="Missions"></nav></header>
-<section class="timer" id="timer" aria-label="Timer"><div class="tclock" id="tclock" role="timer">0:00</div><div class="tinfo"><b id="tstate">Timer not started</b><span id="tprog">Press Start when your teacher says go. It stops by itself when you pass all 10 missions.</span></div><div class="tbtns"><button class="btn go" id="tstart">Start timer</button><button class="btn" id="tend" hidden>Finish now</button></div></section>
+<section class="timer" id="timer" aria-label="Timer"><div class="tclock" id="tclock" role="timer">0:00</div><div class="tinfo"><b id="tstate">Timer not started</b><span id="tprog">Press Start when your teacher says go. It stops by itself when you pass all 10 missions.</span></div><div class="tbtns"><button class="btn go" id="tstart">Start timer</button><button class="btn" id="tend" hidden>Finish now</button><button class="btn" id="tnew" hidden>New player</button></div></section>
 <ol id="steps" aria-label="Build steps"><li><i>1</i><span>Goal</span></li><li><i>2</i><span>Parts</span></li><li><i>3</i><span>Assemble</span></li><li><i>4</i><span>Test</span></li></ol>
 <section class="studio">
  <div class="goalc"><div class="ch"><b>1</b><h3>Read the goal</h3></div>
@@ -205,7 +206,7 @@ ol{padding-left:22px;margin:14px 0 0}li{margin:7px 0}.asm li,.notes li{margin:0}
  </div>
 </section>
 </div>
-<section class="band"><div class="wrap"><h2>Your agents</h2><p style="margin-top:8px">Each agent that passes its mission is saved here, in this browser.</p><div id="garage"></div><p id="gmsg"></p></div></section>
+<section class="band"><div class="wrap"><h2>Your agents</h2><p style="margin-top:8px">Each agent that passes its mission shows here. Start timer clears them for a fresh run, and New player clears everything on this computer.</p><div id="garage"></div><p id="gmsg"></p></div></section>
 <section class="wrap" id="sortsec" style="padding-block:40px"><h2>Chatbot, automation or agent?</h2><p style="margin-top:8px">Drag the card to its group, or tap a group.</p>
 <div class="deck"><p id="cardn"></p><div id="deckc"></div></div><div id="bins"></div><p id="why" role="status"></p><button class="btn" id="again">Start sorting again</button></section>
 <section class="band" id="design"><div class="wrap"><h2>Design your own agent</h2><p style="margin-top:8px">Pick a real goal from college life. Choose only the parts it needs, decide what needs your OK, then assemble it.</p>
@@ -353,12 +354,13 @@ w:'Check the details, not just the idea',l:'The plan was right, but one detail w
 ['Observe','msg','Kabir replied: “Sorry! I’ll have it ready by Thursday.” Goal complete.']],
 w:'You run a real agent now',l:'Files, calendar, messages and a person in the loop, all working toward one goal. The agent did the legwork, and you made the calls that needed judgement.'}];
 const need=i=>[...new Set(M[i].s.map(s=>s[1]).filter(k=>k[0]!='!'))];
-const load=()=>{try{return JSON.parse(localStorage.getItem('agentGame'))||{}}catch{return{}}};
+try{['agentGame','agentTimer'].forEach(k=>localStorage.removeItem(k))}catch{}
+const load=()=>{try{return JSON.parse(localStorage.getItem('agentGame5'))||{}}catch{return{}}};
 const sv=load();
 let m=M[sv.m]?sv.m:0,done=Array.isArray(sv.done)?sv.done:[],names=sv.names&&typeof sv.names=='object'?sv.names:{},kept=sv.cards&&typeof sv.cards=='object'?sv.cards:{};
 let slots={},job=0,built=null,builds=0,passed=false;
 let ch=null,pm=m,tick=0;const live=()=>!!ch&&!ch.done;
-const save=()=>{try{localStorage.setItem('agentGame',JSON.stringify({m:ch?pm:m,done,names,cards:kept,mine:sv.mine}))}catch{}};
+const save=()=>{try{localStorage.setItem('agentGame5',JSON.stringify({m:ch?pm:m,done,names,cards:kept,mine:sv.mine}))}catch{}};
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[k][2]}</svg>`;
 const has=k=>Object.values(slots).includes(k);
 const kind=s=>s[0]=='t'?'tool':s;
@@ -579,19 +581,22 @@ $('#dcopy').onclick=async()=>{try{await navigator.clipboard.writeText(dtext);$('
 // class timer
 const cbar=()=>{},finalRound=()=>{},finish=()=>{};
 const clock=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
-let T=null,ttick=0,tarm=0;try{T=JSON.parse(localStorage.getItem('agentTimer'))}catch{}
+let T=null,ttick=0,tarm=0;try{T=JSON.parse(localStorage.getItem('agentTimer5'))}catch{}
 if(!T||typeof T.t0!='number'||!Array.isArray(T.got))T=null;
-const tsave=()=>{try{T?localStorage.setItem('agentTimer',JSON.stringify(T)):localStorage.removeItem('agentTimer')}catch{}};
+const tsave=()=>{try{T?localStorage.setItem('agentTimer5',JSON.stringify(T)):localStorage.removeItem('agentTimer5')}catch{}};
 const tsec=()=>Math.max(0,Math.round(((T.end||Date.now())-T.t0)/1000));
-function tdraw(){const st=$('#tstart'),en=$('#tend'),bar=$('#timer');
+function tdraw(){const st=$('#tstart'),en=$('#tend'),bar=$('#timer'),nw=$('#tnew');if(!tarm)nw.textContent='New player';nw.hidden=!!(T&&!T.end)||!(T||done.some(Boolean)||Object.keys(mine).length);
  if(!T){$('#tclock').textContent='0:00';$('#tstate').textContent='Timer not started';$('#tprog').textContent='Press Start when your teacher says go. It stops by itself when you pass all 10 missions.';st.textContent='Start timer';st.hidden=false;en.hidden=true;bar.classList.remove('fin');return}
  const n=T.got.length;$('#tclock').textContent=clock(tsec());
  if(T.end){bar.classList.add('fin');$('#tstate').textContent=n==M.length?`Finished all ${M.length} missions in ${clock(tsec())}`:`Stopped at ${n} of ${M.length} missions in ${clock(tsec())}`;$('#tprog').textContent='Show this time to your teacher.';st.textContent='Start again';st.hidden=false;en.hidden=true}
  else{bar.classList.remove('fin');$('#tstate').textContent=`${n} of ${M.length} missions passed`;$('#tprog').textContent='Pass all 10 missions, in any order, to stop the clock.';st.hidden=true;en.hidden=false}}
 function trun(){clearInterval(ttick);if(T&&!T.end)ttick=setInterval(tdraw,1000);tdraw()}
 function tpass(i){if(!T||T.end||T.got.includes(i))return;T.got.push(i);if(T.got.length==M.length)T.end=Date.now();tsave();trun()}
+function wipe(all){done=[];kept={};names={};if(all){for(const k in mine)delete mine[k];T=null;tsave();dsel=['brain'];doks=[];$('#dgoal').value='';$('#dname').value=''}m=0;slots={};save();show();garage();if(all)dform()}
+$('#tnew').onclick=e=>{if(!tarm){tarm=1;e.target.textContent='Tap again to clear';setTimeout(()=>{if(tarm){tarm=0;tdraw()}},3000);return}
+ tarm=0;wipe(1);trun();scrollTo(0,0)};
 $('#tstart').onclick=e=>{if(T&&T.end&&!tarm){tarm=1;e.target.textContent='Tap again to reset';setTimeout(()=>{if(tarm){tarm=0;tdraw()}},3000);return}
- tarm=0;T={t0:Date.now(),got:[]};tsave();m=0;slots={};show();trun();$('#steps').scrollIntoView({block:'start'})};
+ tarm=0;wipe(0);T={t0:Date.now(),got:[]};tsave();trun();$('#steps').scrollIntoView({block:'start'})};
 $('#tend').onclick=e=>{if(!tarm){tarm=1;e.target.textContent='Tap again to stop';setTimeout(()=>{if(tarm){tarm=0;e.target.textContent='Finish now'}},3000);return}
  tarm=0;e.target.textContent='Finish now';T.end=Date.now();tsave();trun()};
 show();garage();sort();dform();trun();
